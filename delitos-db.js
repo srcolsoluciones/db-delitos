@@ -1,0 +1,719 @@
+/* ============================================================================
+ *  delitos-db.js  ·  REPARTO SUITE 3
+ *  Base de datos de delitos del Código Penal Colombiano (Ley 599 de 2000)
+ *  Parte Especial — Libro II — "De los delitos en particular".
+ *
+ *  FUENTES OFICIALES:
+ *    · Ley 599 de 2000 (Código Penal), Diario Oficial 44.097.
+ *    · Secretaría del Senado — www.secretariasenado.gov.co (basedoc ley_0599_2000)
+ *    · Función Pública — Gestor Normativo (norma i=6388)
+ *    · Índice oficial compilado (Títulos I–XVI verificados artículo por artículo)
+ *
+ *  ESTRUCTURA POR REGISTRO (aplanado en DELITOS_DB):
+ *    { articulo, delito, tipoProceso, claseProceso, titulo, capitulo }
+ *      - tipoProceso  = bien jurídico protegido (Título)   -> UI "Tipo de proceso"
+ *      - claseProceso = capítulo                           -> UI "Clase"
+ *      - titulo       = etiqueta completa del Título
+ *      - capitulo     = etiqueta completa del Capítulo
+ *
+ *  ADVERTENCIAS DE VIGENCIA (validar contra SUIN-Juriscol en casos límite):
+ *    · Título XI (recursos naturales/ambiente): reformado por Ley 2111 de 2021.
+ *    · Título XIV (participación democrática): adicionado por Ley 1864 de 2017.
+ *    · Título IV (delitos sexuales): art. 215 (trata) DEROGADO — trasladado a 188A.
+ *    · Título III: art. 195 (acceso abusivo) trasladado a Título VII BIS (269A).
+ *    Los artículos derogados/trasladados NO se incluyen como vigentes.
+ * ========================================================================== */
+
+;(function () {
+  'use strict';
+
+  // Fuente estructurada: Título -> Capítulos -> [artículo, delito]
+  const TITULOS = [
+
+    // ── TÍTULO I ────────────────────────────────────────────────────────────
+    { titulo: 'TÍTULO I — DELITOS CONTRA LA VIDA Y LA INTEGRIDAD PERSONAL',
+      tipoProceso: 'CONTRA LA VIDA Y LA INTEGRIDAD PERSONAL',
+      capitulos: [
+        { capitulo: 'CAPÍTULO I — DEL GENOCIDIO', clase: 'DEL GENOCIDIO', articulos: [
+          ['101', 'GENOCIDIO'],
+          ['102', 'APOLOGÍA DEL GENOCIDIO'],
+        ]},
+        { capitulo: 'CAPÍTULO II — DEL HOMICIDIO', clase: 'DEL HOMICIDIO', articulos: [
+          ['103', 'HOMICIDIO'],
+          ['104', 'HOMICIDIO AGRAVADO (CIRCUNSTANCIAS DE AGRAVACIÓN)'],
+          ['104A', 'FEMINICIDIO'],
+          ['104B', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA DEL FEMINICIDIO'],
+          ['105', 'HOMICIDIO PRETERINTENCIONAL'],
+          ['106', 'HOMICIDIO POR PIEDAD'],
+          ['107', 'INDUCCIÓN O AYUDA AL SUICIDIO'],
+          ['108', 'MUERTE DE HIJO FRUTO DE ACCESO CARNAL VIOLENTO O ABUSIVO'],
+          ['109', 'HOMICIDIO CULPOSO'],
+          ['110', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA PARA EL HOMICIDIO CULPOSO'],
+        ]},
+        { capitulo: 'CAPÍTULO III — DE LAS LESIONES PERSONALES', clase: 'DE LAS LESIONES PERSONALES', articulos: [
+          ['111', 'LESIONES'],
+          ['112', 'INCAPACIDAD PARA TRABAJAR O ENFERMEDAD'],
+          ['113', 'DEFORMIDAD'],
+          ['114', 'PERTURBACIÓN FUNCIONAL'],
+          ['115', 'PERTURBACIÓN PSÍQUICA'],
+          ['116', 'PÉRDIDA ANATÓMICA O FUNCIONAL DE UN ÓRGANO O MIEMBRO'],
+          ['116A', 'LESIONES CON AGENTES QUÍMICOS, ÁCIDO Y/O SUSTANCIAS SIMILARES'],
+          ['117', 'UNIDAD PUNITIVA'],
+          ['118', 'PARTO O ABORTO PRETERINTENCIONAL'],
+          ['119', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+          ['120', 'LESIONES CULPOSAS'],
+          ['121', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA POR LESIONES CULPOSAS'],
+        ]},
+        { capitulo: 'CAPÍTULO IV — DEL ABORTO', clase: 'DEL ABORTO', articulos: [
+          ['122', 'ABORTO'],
+          ['123', 'ABORTO SIN CONSENTIMIENTO'],
+          ['124', 'CIRCUNSTANCIAS DE ATENUACIÓN PUNITIVA'],
+        ]},
+        { capitulo: 'CAPÍTULO V — DE LAS LESIONES AL FETO', clase: 'DE LAS LESIONES AL FETO', articulos: [
+          ['125', 'LESIONES AL FETO'],
+          ['126', 'LESIONES CULPOSAS AL FETO'],
+        ]},
+        { capitulo: 'CAPÍTULO VI — DEL ABANDONO DE MENORES Y PERSONAS DESVALIDAS', clase: 'DEL ABANDONO DE MENORES Y PERSONAS DESVALIDAS', articulos: [
+          ['127', 'ABANDONO'],
+          ['128', 'ABANDONO DE HIJO FRUTO DE ACCESO CARNAL VIOLENTO O ABUSIVO'],
+          ['129', 'EXIMENTE DE RESPONSABILIDAD Y ATENUANTE PUNITIVO'],
+          ['130', 'CIRCUNSTANCIAS DE AGRAVACIÓN'],
+        ]},
+        { capitulo: 'CAPÍTULO VII — DE LA OMISIÓN DE SOCORRO', clase: 'DE LA OMISIÓN DE SOCORRO', articulos: [
+          ['131', 'OMISIÓN DE SOCORRO'],
+          ['131A', 'OMISIÓN EN LA ATENCIÓN INICIAL DE URGENCIAS'],
+        ]},
+        { capitulo: 'CAPÍTULO VIII — DE LA MANIPULACIÓN GENÉTICA', clase: 'DE LA MANIPULACIÓN GENÉTICA', articulos: [
+          ['132', 'MANIPULACIÓN GENÉTICA'],
+          ['133', 'REPETIBILIDAD DEL SER HUMANO'],
+          ['134', 'FECUNDACIÓN Y TRÁFICO DE EMBRIONES HUMANOS'],
+        ]},
+        { capitulo: 'CAPÍTULO IX — DE LOS ACTOS DE DISCRIMINACIÓN', clase: 'DE LOS ACTOS DE DISCRIMINACIÓN', articulos: [
+          ['134A', 'ACTOS DE RACISMO O DISCRIMINACIÓN'],
+          ['134B', 'HOSTIGAMIENTO POR MOTIVOS DE RAZA, RELIGIÓN, IDEOLOGÍA U ORIGEN'],
+          ['134C', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+          ['134D', 'CIRCUNSTANCIAS DE ATENUACIÓN PUNITIVA'],
+        ]},
+      ]},
+
+    // ── TÍTULO II ───────────────────────────────────────────────────────────
+    { titulo: 'TÍTULO II — DELITOS CONTRA PERSONAS Y BIENES PROTEGIDOS POR EL DIH',
+      tipoProceso: 'CONTRA PERSONAS Y BIENES PROTEGIDOS POR EL DIH',
+      capitulos: [
+        { capitulo: 'CAPÍTULO ÚNICO', clase: 'PERSONAS Y BIENES PROTEGIDOS POR EL DIH', articulos: [
+          ['135', 'HOMICIDIO EN PERSONA PROTEGIDA'],
+          ['136', 'LESIONES EN PERSONA PROTEGIDA'],
+          ['137', 'TORTURA EN PERSONA PROTEGIDA'],
+          ['138', 'ACCESO CARNAL VIOLENTO EN PERSONA PROTEGIDA'],
+          ['139', 'ACTOS SEXUALES VIOLENTOS EN PERSONA PROTEGIDA'],
+          ['140', 'CIRCUNSTANCIAS DE AGRAVACIÓN'],
+          ['141', 'PROSTITUCIÓN FORZADA O ESCLAVITUD SEXUAL'],
+          ['142', 'UTILIZACIÓN DE MEDIOS Y MÉTODOS DE GUERRA ILÍCITOS'],
+          ['143', 'PERFIDIA'],
+          ['144', 'ACTOS DE TERRORISMO'],
+          ['145', 'ACTOS DE BARBARIE'],
+          ['146', 'TRATOS INHUMANOS Y DEGRADANTES Y EXPERIMENTOS BIOLÓGICOS'],
+          ['147', 'ACTOS DE DISCRIMINACIÓN RACIAL'],
+          ['148', 'TOMA DE REHENES'],
+          ['149', 'DETENCIÓN ILEGAL Y PRIVACIÓN DEL DEBIDO PROCESO'],
+          ['150', 'CONSTREÑIMIENTO A APOYO BÉLICO'],
+          ['151', 'DESPOJO EN EL CAMPO DE BATALLA'],
+          ['152', 'OMISIÓN DE MEDIDAS DE SOCORRO Y ASISTENCIA HUMANITARIA'],
+          ['153', 'OBSTACULIZACIÓN DE TAREAS SANITARIAS Y HUMANITARIAS'],
+          ['154', 'DESTRUCCIÓN Y APROPIACIÓN DE BIENES PROTEGIDOS'],
+          ['155', 'DESTRUCCIÓN DE BIENES E INSTALACIONES DE CARÁCTER SANITARIO'],
+          ['156', 'DESTRUCCIÓN O UTILIZACIÓN ILÍCITA DE BIENES CULTURALES Y LUGARES DE CULTO'],
+          ['157', 'ATAQUE CONTRA OBRAS E INSTALACIONES QUE CONTIENEN FUERZAS PELIGROSAS'],
+          ['158', 'REPRESALIAS'],
+          ['159', 'DEPORTACIÓN, EXPULSIÓN, TRASLADO O DESPLAZAMIENTO FORZADO DE POBLACIÓN CIVIL'],
+          ['160', 'ATENTADOS A LA SUBSISTENCIA Y DEVASTACIÓN'],
+          ['161', 'OMISIÓN DE MEDIDAS DE PROTECCIÓN A LA POBLACIÓN CIVIL'],
+          ['162', 'RECLUTAMIENTO ILÍCITO'],
+          ['163', 'EXACCIÓN O CONTRIBUCIONES ARBITRARIAS'],
+          ['164', 'DESTRUCCIÓN DEL MEDIO AMBIENTE'],
+        ]},
+      ]},
+
+    // ── TÍTULO III ──────────────────────────────────────────────────────────
+    { titulo: 'TÍTULO III — DELITOS CONTRA LA LIBERTAD INDIVIDUAL Y OTRAS GARANTÍAS',
+      tipoProceso: 'CONTRA LA LIBERTAD INDIVIDUAL Y OTRAS GARANTÍAS',
+      capitulos: [
+        { capitulo: 'CAPÍTULO I — DE LA DESAPARICIÓN FORZADA', clase: 'DE LA DESAPARICIÓN FORZADA', articulos: [
+          ['165', 'DESAPARICIÓN FORZADA'],
+          ['166', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+          ['167', 'CIRCUNSTANCIAS DE ATENUACIÓN PUNITIVA'],
+        ]},
+        { capitulo: 'CAPÍTULO II — DEL SECUESTRO', clase: 'DEL SECUESTRO', articulos: [
+          ['168', 'SECUESTRO SIMPLE'],
+          ['169', 'SECUESTRO EXTORSIVO'],
+          ['170', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+          ['171', 'CIRCUNSTANCIAS DE ATENUACIÓN PUNITIVA'],
+        ]},
+        { capitulo: 'CAPÍTULO III — APODERAMIENTO Y DESVÍO DE AERONAVES, NAVES O MEDIOS DE TRANSPORTE COLECTIVO', clase: 'APODERAMIENTO Y DESVÍO DE AERONAVES', articulos: [
+          ['173', 'APODERAMIENTO DE AERONAVES, NAVES O MEDIOS DE TRANSPORTE COLECTIVO'],
+        ]},
+        { capitulo: 'CAPÍTULO IV — DE LA DETENCIÓN ARBITRARIA', clase: 'DE LA DETENCIÓN ARBITRARIA', articulos: [
+          ['174', 'PRIVACIÓN ILEGAL DE LIBERTAD'],
+          ['175', 'PROLONGACIÓN ILÍCITA DE PRIVACIÓN DE LA LIBERTAD'],
+          ['176', 'DETENCIÓN ARBITRARIA ESPECIAL'],
+          ['177', 'DESCONOCIMIENTO DE HÁBEAS CORPUS'],
+        ]},
+        { capitulo: 'CAPÍTULO V — DE LOS DELITOS CONTRA LA AUTONOMÍA PERSONAL', clase: 'DE LOS DELITOS CONTRA LA AUTONOMÍA PERSONAL', articulos: [
+          ['178', 'TORTURA'],
+          ['179', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+          ['180', 'DESPLAZAMIENTO FORZADO'],
+          ['181', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+          ['182', 'CONSTREÑIMIENTO ILEGAL'],
+          ['183', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+          ['184', 'CONSTREÑIMIENTO PARA DELINQUIR'],
+          ['186', 'FRAUDULENTA INTERNACIÓN EN ASILO, CLÍNICA O ESTABLECIMIENTO SIMILAR'],
+          ['187', 'INSEMINACIÓN ARTIFICIAL O TRANSFERENCIA DE ÓVULO FECUNDADO NO CONSENTIDAS'],
+          ['188', 'TRÁFICO DE MIGRANTES'],
+          ['188A', 'TRATA DE PERSONAS'],
+          ['188B', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+          ['188C', 'TRÁFICO DE NIÑAS, NIÑOS Y ADOLESCENTES'],
+          ['188D', 'USO DE MENORES DE EDAD EN LA COMISIÓN DE DELITOS'],
+        ]},
+        { capitulo: 'CAPÍTULO VI — DELITOS CONTRA LA INVIOLABILIDAD DE HABITACIÓN O SITIO DE TRABAJO', clase: 'DELITOS CONTRA LA INVIOLABILIDAD DE HABITACIÓN O SITIO DE TRABAJO', articulos: [
+          ['189', 'VIOLACIÓN DE HABITACIÓN AJENA'],
+          ['190', 'VIOLACIÓN DE HABITACIÓN AJENA POR SERVIDOR PÚBLICO'],
+          ['191', 'VIOLACIÓN EN LUGAR DE TRABAJO'],
+        ]},
+        { capitulo: 'CAPÍTULO VII — DE LA VIOLACIÓN A LA INTIMIDAD, RESERVA E INTERCEPTACIÓN DE COMUNICACIONES', clase: 'DE LA VIOLACIÓN A LA INTIMIDAD, RESERVA E INTERCEPTACIÓN DE COMUNICACIONES', articulos: [
+          ['192', 'VIOLACIÓN ILÍCITA DE COMUNICACIONES'],
+          ['193', 'OFRECIMIENTO, VENTA O COMPRA DE INSTRUMENTO APTO PARA INTERCEPTAR COMUNICACIÓN PRIVADA'],
+          ['194', 'DIVULGACIÓN Y EMPLEO DE DOCUMENTOS RESERVADOS'],
+          ['196', 'VIOLACIÓN ILÍCITA DE COMUNICACIONES O CORRESPONDENCIA DE CARÁCTER OFICIAL'],
+          ['197', 'UTILIZACIÓN ILÍCITA DE REDES DE COMUNICACIONES'],
+        ]},
+        { capitulo: 'CAPÍTULO VIII — DE LOS DELITOS CONTRA LA LIBERTAD DE TRABAJO Y ASOCIACIÓN', clase: 'DE LOS DELITOS CONTRA LA LIBERTAD DE TRABAJO Y ASOCIACIÓN', articulos: [
+          ['198', 'VIOLACIÓN DE LA LIBERTAD DE TRABAJO'],
+          ['199', 'SABOTAJE'],
+          ['200', 'VIOLACIÓN DE LOS DERECHOS DE REUNIÓN Y ASOCIACIÓN'],
+        ]},
+        { capitulo: 'CAPÍTULO IX — DE LOS DELITOS CONTRA EL SENTIMIENTO RELIGIOSO Y EL RESPETO A LOS DIFUNTOS', clase: 'DE LOS DELITOS CONTRA EL SENTIMIENTO RELIGIOSO Y EL RESPETO A LOS DIFUNTOS', articulos: [
+          ['201', 'VIOLACIÓN A LA LIBERTAD RELIGIOSA'],
+          ['202', 'IMPEDIMENTO Y PERTURBACIÓN DE CEREMONIA RELIGIOSA'],
+          ['203', 'DAÑOS O AGRAVIOS A PERSONAS O A COSAS DESTINADAS AL CULTO'],
+          ['204', 'IRRESPETO A CADÁVERES'],
+        ]},
+      ]},
+
+    // ── TÍTULO IV ───────────────────────────────────────────────────────────
+    { titulo: 'TÍTULO IV — DELITOS CONTRA LA LIBERTAD, INTEGRIDAD Y FORMACIÓN SEXUALES',
+      tipoProceso: 'CONTRA LA LIBERTAD, INTEGRIDAD Y FORMACIÓN SEXUALES',
+      capitulos: [
+        { capitulo: 'CAPÍTULO I — DE LA VIOLACIÓN', clase: 'DE LA VIOLACIÓN', articulos: [
+          ['205', 'ACCESO CARNAL VIOLENTO'],
+          ['206', 'ACTO SEXUAL VIOLENTO'],
+          ['207', 'ACCESO CARNAL O ACTO SEXUAL EN PERSONA PUESTA EN INCAPACIDAD DE RESISTIR'],
+        ]},
+        { capitulo: 'CAPÍTULO II — DE LOS ACTOS SEXUALES ABUSIVOS', clase: 'DE LOS ACTOS SEXUALES ABUSIVOS', articulos: [
+          ['208', 'ACCESO CARNAL ABUSIVO CON MENOR DE CATORCE AÑOS'],
+          ['209', 'ACTOS SEXUALES CON MENOR DE CATORCE AÑOS'],
+          ['210', 'ACCESO CARNAL O ACTO SEXUAL ABUSIVOS CON INCAPAZ DE RESISTIR'],
+          ['210A', 'ACOSO SEXUAL'],
+        ]},
+        { capitulo: 'CAPÍTULO III — DISPOSICIONES COMUNES', clase: 'DISPOSICIONES COMUNES', articulos: [
+          ['211', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+        ]},
+        { capitulo: 'CAPÍTULO IV — DE LA EXPLOTACIÓN SEXUAL', clase: 'DE LA EXPLOTACIÓN SEXUAL', articulos: [
+          ['213', 'INDUCCIÓN A LA PROSTITUCIÓN'],
+          ['213A', 'PROXENETISMO CON MENOR DE EDAD'],
+          ['214', 'CONSTREÑIMIENTO A LA PROSTITUCIÓN'],
+          ['216', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+          ['217', 'ESTÍMULO A LA PROSTITUCIÓN DE MENORES'],
+          ['217A', 'DEMANDA DE EXPLOTACIÓN SEXUAL COMERCIAL DE PERSONA MENOR DE 18 AÑOS'],
+          ['218', 'PORNOGRAFÍA CON PERSONAS MENORES DE 18 AÑOS'],
+          ['219', 'TURISMO SEXUAL'],
+          ['219A', 'UTILIZACIÓN O FACILITACIÓN DE MEDIOS DE COMUNICACIÓN PARA OFRECER ACTIVIDADES SEXUALES CON MENORES DE 18 AÑOS'],
+          ['219B', 'OMISIÓN DE DENUNCIA'],
+        ]},
+      ]},
+
+    // ── TÍTULO V ────────────────────────────────────────────────────────────
+    { titulo: 'TÍTULO V — DELITOS CONTRA LA INTEGRIDAD MORAL',
+      tipoProceso: 'CONTRA LA INTEGRIDAD MORAL',
+      capitulos: [
+        { capitulo: 'CAPÍTULO ÚNICO — DE LA INJURIA Y LA CALUMNIA', clase: 'DE LA INJURIA Y LA CALUMNIA', articulos: [
+          ['220', 'INJURIA'],
+          ['221', 'CALUMNIA'],
+          ['222', 'INJURIA Y CALUMNIA INDIRECTAS'],
+          ['223', 'CIRCUNSTANCIAS ESPECIALES DE GRADUACIÓN DE LA PENA'],
+          ['226', 'INJURIA POR VÍAS DE HECHO'],
+        ]},
+      ]},
+
+    // ── TÍTULO VI ───────────────────────────────────────────────────────────
+    { titulo: 'TÍTULO VI — DELITOS CONTRA LA FAMILIA',
+      tipoProceso: 'CONTRA LA FAMILIA',
+      capitulos: [
+        { capitulo: 'CAPÍTULO I — DE LA VIOLENCIA INTRAFAMILIAR', clase: 'DE LA VIOLENCIA INTRAFAMILIAR', articulos: [
+          ['229', 'VIOLENCIA INTRAFAMILIAR'],
+          ['230', 'MALTRATO MEDIANTE RESTRICCIÓN A LA LIBERTAD FÍSICA'],
+          ['230A', 'EJERCICIO ARBITRARIO DE LA CUSTODIA DE HIJO MENOR DE EDAD'],
+        ]},
+        { capitulo: 'CAPÍTULO II — DE LA MENDICIDAD Y TRÁFICO DE MENORES', clase: 'DE LA MENDICIDAD Y TRÁFICO DE MENORES', articulos: [
+          ['231', 'MENDICIDAD Y TRÁFICO DE MENORES'],
+        ]},
+        { capitulo: 'CAPÍTULO III — DE LA ADOPCIÓN IRREGULAR', clase: 'DE LA ADOPCIÓN IRREGULAR', articulos: [
+          ['232', 'ADOPCIÓN IRREGULAR'],
+        ]},
+        { capitulo: 'CAPÍTULO IV — DE LOS DELITOS CONTRA LA ASISTENCIA ALIMENTARIA', clase: 'DE LOS DELITOS CONTRA LA ASISTENCIA ALIMENTARIA', articulos: [
+          ['233', 'INASISTENCIA ALIMENTARIA'],
+          ['234', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+          ['235', 'REITERACIÓN'],
+          ['236', 'MALVERSACIÓN Y DILAPIDACIÓN DE BIENES DE FAMILIARES'],
+        ]},
+        { capitulo: 'CAPÍTULO V — DEL INCESTO', clase: 'DEL INCESTO', articulos: [
+          ['237', 'INCESTO'],
+        ]},
+        { capitulo: 'CAPÍTULO VI — DE LA SUPRESIÓN, ALTERACIÓN O SUPOSICIÓN DEL ESTADO CIVIL', clase: 'DE LA SUPRESIÓN, ALTERACIÓN O SUPOSICIÓN DEL ESTADO CIVIL', articulos: [
+          ['238', 'SUPRESIÓN, ALTERACIÓN O SUPOSICIÓN DEL ESTADO CIVIL'],
+        ]},
+      ]},
+
+    // ── TÍTULO VII ──────────────────────────────────────────────────────────
+    { titulo: 'TÍTULO VII — DELITOS CONTRA EL PATRIMONIO ECONÓMICO',
+      tipoProceso: 'CONTRA EL PATRIMONIO ECONÓMICO',
+      capitulos: [
+        { capitulo: 'CAPÍTULO I — DEL HURTO', clase: 'DEL HURTO', articulos: [
+          ['239', 'HURTO'],
+          ['240', 'HURTO CALIFICADO'],
+          ['241', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+          ['242', 'CIRCUNSTANCIAS DE ATENUACIÓN PUNITIVA'],
+          ['243', 'ALTERACIÓN, DESFIGURACIÓN Y SUPLANTACIÓN DE MARCAS DE GANADO'],
+        ]},
+        { capitulo: 'CAPÍTULO II — DE LA EXTORSIÓN', clase: 'DE LA EXTORSIÓN', articulos: [
+          ['244', 'EXTORSIÓN'],
+          ['245', 'CIRCUNSTANCIAS DE AGRAVACIÓN'],
+        ]},
+        { capitulo: 'CAPÍTULO III — DE LA ESTAFA', clase: 'DE LA ESTAFA', articulos: [
+          ['246', 'ESTAFA'],
+          ['247', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+        ]},
+        { capitulo: 'CAPÍTULO IV — FRAUDE MEDIANTE CHEQUE', clase: 'FRAUDE MEDIANTE CHEQUE', articulos: [
+          ['248', 'EMISIÓN Y TRANSFERENCIA ILEGAL DE CHEQUE'],
+        ]},
+        { capitulo: 'CAPÍTULO V — DEL ABUSO DE CONFIANZA', clase: 'DEL ABUSO DE CONFIANZA', articulos: [
+          ['249', 'ABUSO DE CONFIANZA'],
+          ['250', 'ABUSO DE CONFIANZA CALIFICADO'],
+          ['250A', 'CORRUPCIÓN PRIVADA'],
+          ['250B', 'ADMINISTRACIÓN DESLEAL'],
+        ]},
+        { capitulo: 'CAPÍTULO VI — DE LAS DEFRAUDACIONES', clase: 'DE LAS DEFRAUDACIONES', articulos: [
+          ['251', 'ABUSO DE CONDICIONES DE INFERIORIDAD'],
+          ['252', 'APROVECHAMIENTO DE ERROR AJENO O CASO FORTUITO'],
+          ['253', 'ALZAMIENTO DE BIENES'],
+          ['254', 'SUSTRACCIÓN DE BIEN PROPIO'],
+          ['255', 'DISPOSICIÓN DE BIEN PROPIO GRAVADO CON PRENDA'],
+          ['256', 'DEFRAUDACIÓN DE FLUIDOS'],
+          ['257', 'PRESTACIÓN, ACCESO O USO ILEGALES DE LOS SERVICIOS DE TELECOMUNICACIONES'],
+          ['258', 'UTILIZACIÓN INDEBIDA DE INFORMACIÓN PRIVILEGIADA'],
+          ['259', 'MALVERSACIÓN Y DILAPIDACIÓN DE BIENES'],
+          ['260', 'GESTIÓN INDEBIDA DE RECURSOS SOCIALES'],
+        ]},
+        { capitulo: 'CAPÍTULO VII — DE LA USURPACIÓN', clase: 'DE LA USURPACIÓN', articulos: [
+          ['261', 'USURPACIÓN DE INMUEBLES'],
+          ['262', 'USURPACIÓN DE AGUAS'],
+          ['263', 'INVASIÓN DE TIERRAS O EDIFICACIONES'],
+          ['264', 'PERTURBACIÓN DE LA POSESIÓN SOBRE INMUEBLE'],
+        ]},
+        { capitulo: 'CAPÍTULO VIII — DEL DAÑO', clase: 'DEL DAÑO', articulos: [
+          ['265', 'DAÑO EN BIEN AJENO'],
+          ['266', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+        ]},
+      ]},
+
+    // ── TÍTULO VII BIS ──────────────────────────────────────────────────────
+    { titulo: 'TÍTULO VII BIS — DE LA PROTECCIÓN DE LA INFORMACIÓN Y DE LOS DATOS',
+      tipoProceso: 'PROTECCIÓN DE LA INFORMACIÓN Y DE LOS DATOS',
+      capitulos: [
+        { capitulo: 'CAPÍTULO I — DE LOS ATENTADOS CONTRA LA CONFIDENCIALIDAD, INTEGRIDAD Y DISPONIBILIDAD DE LOS DATOS Y SISTEMAS INFORMÁTICOS', clase: 'ATENTADOS CONTRA CONFIDENCIALIDAD, INTEGRIDAD Y DISPONIBILIDAD DE DATOS Y SISTEMAS', articulos: [
+          ['269A', 'ACCESO ABUSIVO A UN SISTEMA INFORMÁTICO'],
+          ['269B', 'OBSTACULIZACIÓN ILEGÍTIMA DE SISTEMA INFORMÁTICO O RED DE TELECOMUNICACIÓN'],
+          ['269C', 'INTERCEPTACIÓN DE DATOS INFORMÁTICOS'],
+          ['269D', 'DAÑO INFORMÁTICO'],
+          ['269E', 'USO DE SOFTWARE MALICIOSO'],
+          ['269F', 'VIOLACIÓN DE DATOS PERSONALES'],
+          ['269G', 'SUPLANTACIÓN DE SITIOS WEB PARA CAPTURAR DATOS PERSONALES'],
+          ['269H', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+        ]},
+        { capitulo: 'CAPÍTULO II — DE LOS ATENTADOS INFORMÁTICOS Y OTRAS INFRACCIONES', clase: 'DE LOS ATENTADOS INFORMÁTICOS Y OTRAS INFRACCIONES', articulos: [
+          ['269I', 'HURTO POR MEDIOS INFORMÁTICOS Y SEMEJANTES'],
+          ['269J', 'TRANSFERENCIA NO CONSENTIDA DE ACTIVOS'],
+        ]},
+      ]},
+
+    // ── TÍTULO VIII ─────────────────────────────────────────────────────────
+    { titulo: 'TÍTULO VIII — DE LOS DELITOS CONTRA LOS DERECHOS DE AUTOR',
+      tipoProceso: 'CONTRA LOS DERECHOS DE AUTOR',
+      capitulos: [
+        { capitulo: 'CAPÍTULO ÚNICO', clase: 'DE LOS DELITOS CONTRA LOS DERECHOS DE AUTOR', articulos: [
+          ['270', 'VIOLACIÓN A LOS DERECHOS MORALES DE AUTOR'],
+          ['271', 'VIOLACIÓN A LOS DERECHOS PATRIMONIALES DE AUTOR Y DERECHOS CONEXOS'],
+          ['272', 'VIOLACIÓN A LOS MECANISMOS DE PROTECCIÓN DE DERECHO DE AUTOR Y DERECHOS CONEXOS'],
+        ]},
+      ]},
+
+    // ── TÍTULO IX ───────────────────────────────────────────────────────────
+    { titulo: 'TÍTULO IX — DELITOS CONTRA LA FE PÚBLICA',
+      tipoProceso: 'CONTRA LA FE PÚBLICA',
+      capitulos: [
+        { capitulo: 'CAPÍTULO I — DE LA FALSIFICACIÓN DE MONEDA', clase: 'DE LA FALSIFICACIÓN DE MONEDA', articulos: [
+          ['273', 'FALSIFICACIÓN DE MONEDA NACIONAL O EXTRANJERA'],
+          ['274', 'TRÁFICO DE MONEDA FALSIFICADA'],
+          ['275', 'TRÁFICO, ELABORACIÓN Y TENENCIA DE ELEMENTOS DESTINADOS A LA FALSIFICACIÓN DE MONEDA'],
+          ['276', 'EMISIONES ILEGALES'],
+          ['277', 'CIRCULACIÓN ILEGAL DE MONEDAS'],
+          ['278', 'VALORES EQUIPARADOS A MONEDA'],
+        ]},
+        { capitulo: 'CAPÍTULO II — DE LA FALSIFICACIÓN DE SELLOS, EFECTOS OFICIALES Y MARCAS', clase: 'DE LA FALSIFICACIÓN DE SELLOS, EFECTOS OFICIALES Y MARCAS', articulos: [
+          ['279', 'FALSIFICACIÓN O USO FRAUDULENTO DE SELLO OFICIAL'],
+          ['280', 'FALSIFICACIÓN DE EFECTO OFICIAL TIMBRADO'],
+          ['281', 'CIRCULACIÓN Y USO DE EFECTO OFICIAL O SELLO FALSIFICADO'],
+          ['282', 'EMISIÓN ILEGAL DE EFECTOS OFICIALES'],
+          ['283', 'SUPRESIÓN DE SIGNO DE ANULACIÓN DE EFECTO OFICIAL'],
+          ['284', 'USO Y CIRCULACIÓN DE EFECTO OFICIAL ANULADO'],
+          ['285', 'FALSEDAD MARCARIA'],
+        ]},
+        { capitulo: 'CAPÍTULO III — DE LA FALSEDAD EN DOCUMENTOS', clase: 'DE LA FALSEDAD EN DOCUMENTOS', articulos: [
+          ['286', 'FALSEDAD IDEOLÓGICA EN DOCUMENTO PÚBLICO'],
+          ['287', 'FALSEDAD MATERIAL EN DOCUMENTO PÚBLICO'],
+          ['288', 'OBTENCIÓN DE DOCUMENTO PÚBLICO FALSO'],
+          ['289', 'FALSEDAD EN DOCUMENTO PRIVADO'],
+          ['290', 'CIRCUNSTANCIA DE AGRAVACIÓN PUNITIVA'],
+          ['291', 'USO DE DOCUMENTO FALSO'],
+          ['292', 'DESTRUCCIÓN, SUPRESIÓN U OCULTAMIENTO DE DOCUMENTO PÚBLICO'],
+          ['293', 'DESTRUCCIÓN, SUPRESIÓN U OCULTAMIENTO DE DOCUMENTO PRIVADO'],
+          ['295', 'FALSEDAD PARA OBTENER PRUEBA DE HECHO VERDADERO'],
+          ['296', 'FALSEDAD PERSONAL'],
+        ]},
+      ]},
+
+    // ── TÍTULO X ────────────────────────────────────────────────────────────
+    { titulo: 'TÍTULO X — DELITOS CONTRA EL ORDEN ECONÓMICO SOCIAL',
+      tipoProceso: 'CONTRA EL ORDEN ECONÓMICO SOCIAL',
+      capitulos: [
+        { capitulo: 'CAPÍTULO I — DEL ACAPARAMIENTO, LA ESPECULACIÓN Y OTRAS INFRACCIONES', clase: 'DEL ACAPARAMIENTO, LA ESPECULACIÓN Y OTRAS INFRACCIONES', articulos: [
+          ['297', 'ACAPARAMIENTO'],
+          ['298', 'ESPECULACIÓN'],
+          ['299', 'ALTERACIÓN Y MODIFICACIÓN DE CALIDAD, CANTIDAD, PESO O MEDIDA'],
+          ['300', 'OFRECIMIENTO ENGAÑOSO DE PRODUCTOS Y SERVICIOS'],
+          ['301', 'AGIOTAJE'],
+          ['302', 'PÁNICO ECONÓMICO'],
+          ['303', 'ILÍCITA EXPLOTACIÓN COMERCIAL'],
+          ['304', 'DAÑO EN MATERIA PRIMA, PRODUCTO AGROPECUARIO O INDUSTRIAL'],
+          ['305', 'USURA'],
+          ['306', 'USURPACIÓN DE DERECHOS DE PROPIEDAD INDUSTRIAL Y DERECHOS DE OBTENTORES DE VARIEDADES VEGETALES'],
+          ['307', 'USO ILEGÍTIMO DE PATENTES'],
+          ['308', 'VIOLACIÓN DE RESERVA INDUSTRIAL O COMERCIAL'],
+          ['310', 'EXPORTACIÓN O IMPORTACIÓN FICTICIA'],
+          ['311', 'APLICACIÓN FRAUDULENTA DE CRÉDITO OFICIALMENTE REGULADO'],
+          ['313', 'EVASIÓN FISCAL'],
+        ]},
+        { capitulo: 'CAPÍTULO II — DE LOS DELITOS CONTRA EL SISTEMA FINANCIERO', clase: 'DE LOS DELITOS CONTRA EL SISTEMA FINANCIERO', articulos: [
+          ['314', 'UTILIZACIÓN INDEBIDA DE FONDOS CAPTADOS DEL PÚBLICO'],
+          ['315', 'OPERACIONES NO AUTORIZADAS CON ACCIONISTAS O ASOCIADOS'],
+          ['316', 'CAPTACIÓN MASIVA Y HABITUAL DE DINEROS'],
+          ['317', 'MANIPULACIÓN FRAUDULENTA DE ESPECIES INSCRITAS EN EL REGISTRO NACIONAL DE VALORES'],
+        ]},
+        { capitulo: 'CAPÍTULO III — DE LA URBANIZACIÓN ILEGAL', clase: 'DE LA URBANIZACIÓN ILEGAL', articulos: [
+          ['318', 'URBANIZACIÓN ILEGAL'],
+        ]},
+        { capitulo: 'CAPÍTULO IV — DEL CONTRABANDO', clase: 'DEL CONTRABANDO', articulos: [
+          ['319', 'CONTRABANDO'],
+          ['319-1', 'CONTRABANDO DE HIDROCARBUROS Y SUS DERIVADOS'],
+          ['319-2', 'CONTRABANDO DE MEDICAMENTO, DISPOSITIVO, SUMINISTRO O INSUMO MÉDICO'],
+          ['320', 'FAVORECIMIENTO Y FACILITACIÓN DEL CONTRABANDO'],
+          ['321', 'DEFRAUDACIÓN A LAS RENTAS DE ADUANA'],
+          ['322', 'FAVORECIMIENTO DE CONTRABANDO POR SERVIDOR PÚBLICO'],
+        ]},
+        { capitulo: 'CAPÍTULO V — DEL LAVADO DE ACTIVOS', clase: 'DEL LAVADO DE ACTIVOS', articulos: [
+          ['323', 'LAVADO DE ACTIVOS'],
+          ['324', 'CIRCUNSTANCIAS ESPECÍFICAS DE AGRAVACIÓN'],
+          ['325', 'OMISIÓN DE CONTROL'],
+          ['325A', 'OMISIÓN DE REPORTES SOBRE TRANSACCIONES EN EFECTIVO'],
+          ['326', 'TESTAFERRATO'],
+          ['327', 'ENRIQUECIMIENTO ILÍCITO DE PARTICULARES'],
+        ]},
+      ]},
+
+    // ── TÍTULO XI ── (Reformado por Ley 2111 de 2021 — validar en SUIN) ───────
+    { titulo: 'TÍTULO XI — DE LOS DELITOS CONTRA LOS RECURSOS NATURALES Y EL MEDIO AMBIENTE',
+      tipoProceso: 'CONTRA LOS RECURSOS NATURALES Y EL MEDIO AMBIENTE',
+      capitulos: [
+        { capitulo: 'CAPÍTULO ÚNICO', clase: 'DELITOS CONTRA LOS RECURSOS NATURALES Y MEDIO AMBIENTE', articulos: [
+          ['328', 'APROVECHAMIENTO ILÍCITO DE LOS RECURSOS NATURALES RENOVABLES'],
+          ['329', 'VIOLACIÓN DE FRONTERAS PARA LA EXPLOTACIÓN DE RECURSOS NATURALES'],
+          ['330', 'MANEJO Y USO ILÍCITO DE ORGANISMOS GENÉTICAMENTE MODIFICADOS'],
+          ['330A', 'MANEJO ILÍCITO DE ESPECIES EXÓTICAS'],
+          ['331', 'DAÑOS EN LOS RECURSOS NATURALES Y ECOCIDIO'],
+          ['332', 'CONTAMINACIÓN AMBIENTAL'],
+          ['333', 'CONTAMINACIÓN AMBIENTAL POR EXPLOTACIÓN DE YACIMIENTO MINERO O HIDROCARBURO'],
+          ['334', 'EXPERIMENTACIÓN ILEGAL CON ESPECIES, AGENTES BIOLÓGICOS O BIOQUÍMICOS'],
+          ['335', 'ILÍCITA ACTIVIDAD DE PESCA'],
+          ['336', 'CAZA ILEGAL'],
+          ['337', 'INVASIÓN DE ÁREAS DE ESPECIAL IMPORTANCIA ECOLÓGICA'],
+          ['338', 'EXPLOTACIÓN ILÍCITA DE YACIMIENTO MINERO Y OTROS MATERIALES'],
+          ['339', 'MODALIDAD CULPOSA'],
+        ]},
+      ]},
+
+    // ── TÍTULO XII ──────────────────────────────────────────────────────────
+    { titulo: 'TÍTULO XII — DELITOS CONTRA LA SEGURIDAD PÚBLICA',
+      tipoProceso: 'CONTRA LA SEGURIDAD PÚBLICA',
+      capitulos: [
+        { capitulo: 'CAPÍTULO I — DEL CONCIERTO, EL TERRORISMO, LAS AMENAZAS Y LA INSTIGACIÓN', clase: 'DEL CONCIERTO, EL TERRORISMO, LAS AMENAZAS Y LA INSTIGACIÓN', articulos: [
+          ['340', 'CONCIERTO PARA DELINQUIR'],
+          ['341', 'ENTRENAMIENTO PARA ACTIVIDADES ILÍCITAS'],
+          ['342', 'CIRCUNSTANCIA DE AGRAVACIÓN'],
+          ['343', 'TERRORISMO'],
+          ['344', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+          ['345', 'FINANCIACIÓN DEL TERRORISMO Y DE GRUPOS DE DELINCUENCIA ORGANIZADA'],
+          ['346', 'UTILIZACIÓN ILEGAL DE UNIFORMES E INSIGNIAS'],
+          ['347', 'AMENAZAS'],
+          ['348', 'INSTIGACIÓN A DELINQUIR'],
+          ['349', 'INCITACIÓN A LA COMISIÓN DE DELITOS MILITARES'],
+        ]},
+        { capitulo: 'CAPÍTULO II — DE LOS DELITOS DE PELIGRO COMÚN O QUE PUEDEN OCASIONAR GRAVE PERJUICIO PARA LA COMUNIDAD', clase: 'DE LOS DELITOS DE PELIGRO COMÚN', articulos: [
+          ['350', 'INCENDIO'],
+          ['351', 'DAÑO EN OBRAS DE UTILIDAD SOCIAL'],
+          ['352', 'PROVOCACIÓN DE INUNDACIÓN O DERRUMBE'],
+          ['353', 'PERTURBACIÓN EN SERVICIO DE TRANSPORTE PÚBLICO, COLECTIVO U OFICIAL'],
+          ['353A', 'OBSTRUCCIÓN A VÍAS PÚBLICAS QUE AFECTEN EL ORDEN PÚBLICO'],
+          ['354', 'SINIESTRO O DAÑO DE NAVE'],
+          ['355', 'PÁNICO'],
+          ['356', 'DISPARO DE ARMA DE FUEGO CONTRA VEHÍCULO'],
+          ['357', 'DAÑO EN OBRAS O ELEMENTOS DE LOS SERVICIOS DE COMUNICACIONES, ENERGÍA Y COMBUSTIBLES'],
+          ['358', 'TENENCIA, FABRICACIÓN Y TRÁFICO DE SUSTANCIAS U OBJETOS PELIGROSOS'],
+          ['359', 'EMPLEO O LANZAMIENTO DE SUSTANCIAS U OBJETOS PELIGROSOS'],
+          ['360', 'MODALIDAD CULPOSA'],
+          ['361', 'INTRODUCCIÓN DE RESIDUOS NUCLEARES Y DE DESECHOS TÓXICOS'],
+          ['362', 'PERTURBACIÓN DE INSTALACIÓN NUCLEAR O RADIACTIVA'],
+          ['363', 'TRÁFICO, TRANSPORTE Y POSESIÓN DE MATERIALES RADIACTIVOS O SUSTANCIAS NUCLEARES'],
+          ['364', 'OBSTRUCCIÓN DE OBRAS DE DEFENSA O DE ASISTENCIA'],
+          ['365', 'FABRICACIÓN, TRÁFICO, PORTE O TENENCIA DE ARMAS DE FUEGO, ACCESORIOS, PARTES O MUNICIONES'],
+          ['366', 'FABRICACIÓN, TRÁFICO Y PORTE DE ARMAS, MUNICIONES DE USO RESTRINGIDO O PRIVATIVO DE LAS FUERZAS ARMADAS O EXPLOSIVOS'],
+          ['367', 'FABRICACIÓN, IMPORTACIÓN, TRÁFICO, POSESIÓN Y USO DE ARMAS QUÍMICAS, BIOLÓGICAS Y NUCLEARES'],
+          ['367A', 'EMPLEO, PRODUCCIÓN, COMERCIALIZACIÓN Y ALMACENAMIENTO DE MINAS ANTIPERSONAL'],
+          ['367B', 'AYUDA E INDUCCIÓN AL EMPLEO, PRODUCCIÓN Y TRANSFERENCIA DE MINAS ANTIPERSONAL'],
+        ]},
+      ]},
+
+    // ── TÍTULO XIII ─────────────────────────────────────────────────────────
+    { titulo: 'TÍTULO XIII — DE LOS DELITOS CONTRA LA SALUD PÚBLICA',
+      tipoProceso: 'CONTRA LA SALUD PÚBLICA',
+      capitulos: [
+        { capitulo: 'CAPÍTULO I — DE LAS AFECTACIONES A LA SALUD PÚBLICA', clase: 'DE LAS AFECTACIONES A LA SALUD PÚBLICA', articulos: [
+          ['368', 'VIOLACIÓN DE MEDIDAS SANITARIAS'],
+          ['369', 'PROPAGACIÓN DE EPIDEMIA'],
+          ['370', 'PROPAGACIÓN DEL VIRUS DE INMUNODEFICIENCIA HUMANA O DE LA HEPATITIS B'],
+          ['371', 'CONTAMINACIÓN DE AGUAS'],
+          ['372', 'CORRUPCIÓN DE ALIMENTOS, PRODUCTOS MÉDICOS O MATERIAL PROFILÁCTICO'],
+          ['373', 'IMITACIÓN O SIMULACIÓN DE ALIMENTOS, PRODUCTOS O SUSTANCIAS'],
+          ['374', 'FABRICACIÓN Y COMERCIALIZACIÓN DE SUSTANCIAS NOCIVAS PARA LA SALUD'],
+          ['374A', 'ENAJENACIÓN ILEGAL DE MEDICAMENTOS'],
+        ]},
+        { capitulo: 'CAPÍTULO II — DEL TRÁFICO DE ESTUPEFACIENTES Y OTRAS INFRACCIONES', clase: 'DEL TRÁFICO DE ESTUPEFACIENTES Y OTRAS INFRACCIONES', articulos: [
+          ['375', 'CONSERVACIÓN O FINANCIACIÓN DE PLANTACIONES'],
+          ['376', 'TRÁFICO, FABRICACIÓN O PORTE DE ESTUPEFACIENTES'],
+          ['377', 'DESTINACIÓN ILÍCITA DE MUEBLES O INMUEBLES'],
+          ['377A', 'USO, CONSTRUCCIÓN, COMERCIALIZACIÓN Y/O TENENCIA DE SEMISUMERGIBLES O SUMERGIBLES'],
+          ['377B', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+          ['378', 'ESTÍMULO AL USO ILÍCITO'],
+          ['379', 'SUMINISTRO O FORMULACIÓN ILEGAL'],
+          ['380', 'SUMINISTRO O FORMULACIÓN ILEGAL A DEPORTISTAS'],
+          ['381', 'SUMINISTRO A MENOR'],
+          ['382', 'TRÁFICO DE SUSTANCIAS PARA EL PROCESAMIENTO DE NARCÓTICOS'],
+          ['383', 'PORTE DE SUSTANCIAS'],
+          ['384', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+          ['385', 'EXISTENCIA, CONSTRUCCIÓN Y UTILIZACIÓN ILEGAL DE PISTAS DE ATERRIZAJE'],
+        ]},
+      ]},
+
+    // ── TÍTULO XIV ── (Adicionado por Ley 1864 de 2017 — validar en SUIN) ─────
+    { titulo: 'TÍTULO XIV — DELITOS CONTRA MECANISMOS DE PARTICIPACIÓN DEMOCRÁTICA',
+      tipoProceso: 'CONTRA MECANISMOS DE PARTICIPACIÓN DEMOCRÁTICA',
+      capitulos: [
+        { capitulo: 'CAPÍTULO ÚNICO — DE LA VIOLACIÓN AL EJERCICIO DE MECANISMOS DE PARTICIPACIÓN DEMOCRÁTICA', clase: 'DE LA VIOLACIÓN AL EJERCICIO DE MECANISMOS DE PARTICIPACIÓN DEMOCRÁTICA', articulos: [
+          ['386', 'PERTURBACIÓN DE CERTAMEN DEMOCRÁTICO'],
+          ['387', 'CONSTREÑIMIENTO AL SUFRAGANTE'],
+          ['388', 'FRAUDE AL SUFRAGANTE'],
+          ['389', 'FRAUDE EN INSCRIPCIÓN DE CÉDULAS'],
+          ['390', 'CORRUPCIÓN DE SUFRAGANTE'],
+          ['391', 'VOTO FRAUDULENTO'],
+          ['392', 'FAVORECIMIENTO DE VOTO FRAUDULENTO'],
+          ['393', 'MORA EN LA ENTREGA DE DOCUMENTOS RELACIONADOS CON UNA VOTACIÓN'],
+          ['394', 'ALTERACIÓN DE RESULTADOS ELECTORALES'],
+          ['395', 'OCULTAMIENTO, RETENCIÓN Y POSESIÓN ILÍCITA DE CÉDULA'],
+          ['396', 'DENEGACIÓN DE INSCRIPCIÓN'],
+          ['396A', 'FINANCIACIÓN DE CAMPAÑAS ELECTORALES CON FUENTES PROHIBIDAS'],
+        ]},
+      ]},
+
+    // ── TÍTULO XV ───────────────────────────────────────────────────────────
+    { titulo: 'TÍTULO XV — DELITOS CONTRA LA ADMINISTRACIÓN PÚBLICA',
+      tipoProceso: 'CONTRA LA ADMINISTRACIÓN PÚBLICA',
+      capitulos: [
+        { capitulo: 'CAPÍTULO I — DEL PECULADO', clase: 'DEL PECULADO', articulos: [
+          ['397', 'PECULADO POR APROPIACIÓN'],
+          ['398', 'PECULADO POR USO'],
+          ['399', 'PECULADO POR APLICACIÓN OFICIAL DIFERENTE'],
+          ['400', 'PECULADO CULPOSO'],
+          ['402', 'OMISIÓN DEL AGENTE RETENEDOR O RECAUDADOR'],
+          ['403', 'DESTINO DE RECURSOS DEL TESORO PARA EL ESTÍMULO O BENEFICIO INDEBIDO DE EXPLOTADORES Y COMERCIANTES DE METALES PRECIOSOS'],
+          ['403A', 'FRAUDE DE SUBVENCIONES'],
+        ]},
+        { capitulo: 'CAPÍTULO II — DE LA CONCUSIÓN', clase: 'DE LA CONCUSIÓN', articulos: [
+          ['404', 'CONCUSIÓN'],
+        ]},
+        { capitulo: 'CAPÍTULO III — DEL COHECHO', clase: 'DEL COHECHO', articulos: [
+          ['405', 'COHECHO PROPIO'],
+          ['406', 'COHECHO IMPROPIO'],
+          ['407', 'COHECHO POR DAR U OFRECER'],
+        ]},
+        { capitulo: 'CAPÍTULO IV — DE LA CELEBRACIÓN INDEBIDA DE CONTRATOS', clase: 'DE LA CELEBRACIÓN INDEBIDA DE CONTRATOS', articulos: [
+          ['408', 'VIOLACIÓN DEL RÉGIMEN LEGAL O CONSTITUCIONAL DE INHABILIDADES E INCOMPATIBILIDADES'],
+          ['409', 'INTERÉS INDEBIDO EN LA CELEBRACIÓN DE CONTRATOS'],
+          ['410', 'CONTRATO SIN CUMPLIMIENTO DE REQUISITOS LEGALES'],
+          ['410A', 'ACUERDOS RESTRICTIVOS DE LA COMPETENCIA'],
+        ]},
+        { capitulo: 'CAPÍTULO V — DEL TRÁFICO DE INFLUENCIAS', clase: 'DEL TRÁFICO DE INFLUENCIAS', articulos: [
+          ['411', 'TRÁFICO DE INFLUENCIAS DE SERVIDOR PÚBLICO'],
+          ['411A', 'TRÁFICO DE INFLUENCIAS DE PARTICULAR'],
+        ]},
+        { capitulo: 'CAPÍTULO VI — DEL ENRIQUECIMIENTO ILÍCITO', clase: 'DEL ENRIQUECIMIENTO ILÍCITO', articulos: [
+          ['412', 'ENRIQUECIMIENTO ILÍCITO'],
+        ]},
+        { capitulo: 'CAPÍTULO VII — DEL PREVARICATO', clase: 'DEL PREVARICATO', articulos: [
+          ['413', 'PREVARICATO POR ACCIÓN'],
+          ['414', 'PREVARICATO POR OMISIÓN'],
+          ['415', 'CIRCUNSTANCIAS DE AGRAVACIÓN PUNITIVA'],
+        ]},
+        { capitulo: 'CAPÍTULO VIII — DE LOS ABUSOS DE AUTORIDAD Y OTRAS INFRACCIONES', clase: 'DE LOS ABUSOS DE AUTORIDAD Y OTRAS INFRACCIONES', articulos: [
+          ['416', 'ABUSO DE AUTORIDAD POR ACTO ARBITRARIO E INJUSTO'],
+          ['417', 'ABUSO DE AUTORIDAD POR OMISIÓN DE DENUNCIA'],
+          ['418', 'REVELACIÓN DE SECRETO'],
+          ['419', 'UTILIZACIÓN DE ASUNTO SOMETIDO A SECRETO O RESERVA'],
+          ['420', 'UTILIZACIÓN INDEBIDA DE INFORMACIÓN OFICIAL PRIVILEGIADA'],
+          ['421', 'ASESORAMIENTO Y OTRAS ACTUACIONES ILEGALES'],
+          ['422', 'INTERVENCIÓN EN POLÍTICA'],
+          ['423', 'EMPLEO ILEGAL DE LA FUERZA PÚBLICA'],
+          ['424', 'OMISIÓN DE APOYO'],
+        ]},
+        { capitulo: 'CAPÍTULO IX — DE LA USURPACIÓN Y ABUSO DE FUNCIONES PÚBLICAS', clase: 'DE LA USURPACIÓN Y ABUSO DE FUNCIONES PÚBLICAS', articulos: [
+          ['425', 'EJERCICIO ILÍCITO DE FUNCIÓN PÚBLICA'],
+          ['426', 'USURPACIÓN DE FUNCIONES PÚBLICAS'],
+          ['427', 'SIMULACIÓN DE INVESTIDURA O CARGO'],
+          ['428', 'ABUSO DE FUNCIÓN PÚBLICA'],
+        ]},
+        { capitulo: 'CAPÍTULO X — DE LOS DELITOS CONTRA LOS SERVIDORES PÚBLICOS', clase: 'DE LOS DELITOS CONTRA LOS SERVIDORES PÚBLICOS', articulos: [
+          ['429', 'VIOLENCIA CONTRA SERVIDOR PÚBLICO'],
+          ['430', 'PERTURBACIÓN DE ACTOS OFICIALES'],
+        ]},
+        { capitulo: 'CAPÍTULO XI — DE LA UTILIZACIÓN INDEBIDA DE INFORMACIÓN Y DE INFLUENCIAS DERIVADAS DEL EJERCICIO DE FUNCIÓN PÚBLICA', clase: 'UTILIZACIÓN INDEBIDA DE INFORMACIÓN E INFLUENCIAS', articulos: [
+          ['431', 'UTILIZACIÓN INDEBIDA DE INFORMACIÓN OBTENIDA EN EL EJERCICIO DE FUNCIÓN PÚBLICA'],
+          ['432', 'UTILIZACIÓN INDEBIDA DE INFLUENCIAS DERIVADAS DEL EJERCICIO DE FUNCIÓN PÚBLICA'],
+          ['433', 'SOBORNO TRANSNACIONAL'],
+          ['434', 'ASOCIACIÓN PARA LA COMISIÓN DE UN DELITO CONTRA LA ADMINISTRACIÓN PÚBLICA'],
+        ]},
+      ]},
+
+    // ── TÍTULO XVI ──────────────────────────────────────────────────────────
+    { titulo: 'TÍTULO XVI — DELITOS CONTRA LA EFICAZ Y RECTA IMPARTICIÓN DE JUSTICIA',
+      tipoProceso: 'CONTRA LA EFICAZ Y RECTA IMPARTICIÓN DE JUSTICIA',
+      capitulos: [
+        { capitulo: 'CAPÍTULO I — DE LAS FALSAS IMPUTACIONES ANTE LAS AUTORIDADES', clase: 'DE LAS FALSAS IMPUTACIONES ANTE LAS AUTORIDADES', articulos: [
+          ['435', 'FALSA AUTOACUSACIÓN'],
+          ['436', 'FALSA DENUNCIA'],
+          ['437', 'FALSA DENUNCIA CONTRA PERSONA DETERMINADA'],
+          ['441', 'OMISIÓN DE DENUNCIA DE PARTICULAR'],
+        ]},
+        { capitulo: 'CAPÍTULO II — DEL FALSO TESTIMONIO', clase: 'DEL FALSO TESTIMONIO', articulos: [
+          ['442', 'FALSO TESTIMONIO'],
+          ['444', 'SOBORNO'],
+          ['444A', 'SOBORNO EN LA ACTUACIÓN PENAL'],
+        ]},
+        { capitulo: 'CAPÍTULO III — DE LA INFIDELIDAD A LOS DEBERES PROFESIONALES', clase: 'DE LA INFIDELIDAD A LOS DEBERES PROFESIONALES', articulos: [
+          ['445', 'INFIDELIDAD A LOS DEBERES PROFESIONALES'],
+        ]},
+        { capitulo: 'CAPÍTULO IV — DEL ENCUBRIMIENTO', clase: 'DEL ENCUBRIMIENTO', articulos: [
+          ['446', 'FAVORECIMIENTO'],
+          ['447', 'RECEPTACIÓN'],
+          ['447A', 'COMERCIALIZACIÓN DE AUTOPARTES HURTADAS'],
+        ]},
+        { capitulo: 'CAPÍTULO V — DE LA FUGA DE PRESOS', clase: 'DE LA FUGA DE PRESOS', articulos: [
+          ['448', 'FUGA DE PRESOS'],
+          ['449', 'FAVORECIMIENTO DE LA FUGA'],
+          ['450', 'MODALIDAD CULPOSA'],
+        ]},
+        { capitulo: 'CAPÍTULO VI — DEL FRAUDE PROCESAL Y OTRAS INFRACCIONES', clase: 'DEL FRAUDE PROCESAL Y OTRAS INFRACCIONES', articulos: [
+          ['453', 'FRAUDE PROCESAL'],
+          ['454', 'FRAUDE A RESOLUCIÓN JUDICIAL O ADMINISTRATIVA DE POLICÍA'],
+        ]},
+        { capitulo: 'CAPÍTULO VII — DELITOS CONTRA MEDIOS DE PRUEBA Y OTRAS INFRACCIONES', clase: 'DELITOS CONTRA MEDIOS DE PRUEBA', articulos: [
+          ['454A', 'AMENAZAS A TESTIGO'],
+          ['454B', 'OCULTAMIENTO, ALTERACIÓN O DESTRUCCIÓN DE ELEMENTO MATERIAL PROBATORIO'],
+          ['454C', 'IMPEDIMENTO O PERTURBACIÓN DE LA CELEBRACIÓN DE AUDIENCIAS PÚBLICAS'],
+        ]},
+      ]},
+
+    // ── TÍTULO XVII ─────────────────────────────────────────────────────────
+    { titulo: 'TÍTULO XVII — DELITOS CONTRA LA EXISTENCIA Y SEGURIDAD DEL ESTADO',
+      tipoProceso: 'CONTRA LA EXISTENCIA Y SEGURIDAD DEL ESTADO',
+      capitulos: [
+        { capitulo: 'CAPÍTULO I — DE LA TRAICIÓN A LA PATRIA', clase: 'DE LA TRAICIÓN A LA PATRIA', articulos: [
+          ['455', 'MENOSCABO DE LA INTEGRIDAD NACIONAL'],
+          ['456', 'HOSTILIDAD MILITAR'],
+          ['457', 'TRAICIÓN DIPLOMÁTICA'],
+          ['458', 'INSTIGACIÓN A LA GUERRA'],
+          ['459', 'ATENTADOS CONTRA HITOS FRONTERIZOS'],
+          ['460', 'ACTOS CONTRARIOS A LA DEFENSA DE LA NACIÓN'],
+          ['461', 'ULTRAJE A EMBLEMAS O SÍMBOLOS PATRIOS'],
+          ['462', 'ACEPTACIÓN INDEBIDA DE HONORES'],
+        ]},
+        { capitulo: 'CAPÍTULO II — DEL ESPIONAJE', clase: 'DEL ESPIONAJE', articulos: [
+          ['463', 'ESPIONAJE'],
+          ['464', 'VIOLACIÓN DE TREGUA O ARMISTICIO'],
+          ['465', 'VIOLACIÓN DE INMUNIDAD DIPLOMÁTICA'],
+          ['466', 'OFENSA A DIPLOMÁTICOS'],
+        ]},
+      ]},
+
+    // ── TÍTULO XVIII ────────────────────────────────────────────────────────
+    { titulo: 'TÍTULO XVIII — DELITOS CONTRA EL RÉGIMEN CONSTITUCIONAL Y LEGAL',
+      tipoProceso: 'CONTRA EL RÉGIMEN CONSTITUCIONAL Y LEGAL',
+      capitulos: [
+        { capitulo: 'CAPÍTULO ÚNICO — DE LA REBELIÓN, SEDICIÓN Y ASONADA', clase: 'DE LA REBELIÓN, SEDICIÓN Y ASONADA', articulos: [
+          ['467', 'REBELIÓN'],
+          ['468', 'SEDICIÓN'],
+          ['469', 'ASONADA'],
+          ['470', 'CONSPIRACIÓN'],
+          ['471', 'SEDUCCIÓN, USURPACIÓN Y RETENCIÓN ILEGAL DE MANDO'],
+        ]},
+      ]},
+  ];
+
+  // Aplanado a la lista final que consume RepartoSuite3
+  const DELITOS_DB = [];
+  for (const t of TITULOS) {
+    for (const c of t.capitulos) {
+      for (const a of c.articulos) {
+        DELITOS_DB.push({
+          articulo: a[0],
+          delito: a[1],
+          tipoProceso: t.tipoProceso,
+          claseProceso: c.clase,
+          titulo: t.titulo,
+          capitulo: c.capitulo,
+        });
+      }
+    }
+  }
+
+  // Exposición global (compatible con Tampermonkey @require y con carga directa)
+  try { window.DELITOS_DB = DELITOS_DB; } catch (_) {}
+  try { if (typeof unsafeWindow !== 'undefined' && unsafeWindow) unsafeWindow.DELITOS_DB = DELITOS_DB; } catch (_) {}
+  try { globalThis.DELITOS_DB = DELITOS_DB; } catch (_) {}
+})();

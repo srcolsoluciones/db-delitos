@@ -10,11 +10,15 @@
  *    · Índice oficial compilado (Títulos I–XVI verificados artículo por artículo)
  *
  *  ESTRUCTURA POR REGISTRO (aplanado en DELITOS_DB):
- *    { articulo, delito, tipoProceso, claseProceso, titulo, capitulo }
- *      - tipoProceso  = bien jurídico protegido (Título)   -> UI "Tipo de proceso"
- *      - claseProceso = capítulo                           -> UI "Clase"
- *      - titulo       = etiqueta completa del Título
- *      - capitulo     = etiqueta completa del Capítulo
+ *    { articulo, delito, tipoProceso, claseProceso, titulo, capitulo,
+ *      competencia, competenciaNota }
+ *      - tipoProceso     = bien jurídico protegido (Título)   -> UI "Tipo de proceso"
+ *      - claseProceso    = capítulo                           -> UI "Clase"
+ *      - titulo          = etiqueta completa del Título
+ *      - capitulo        = etiqueta completa del Capítulo
+ *      - competencia     = juzgado competente base            -> UI "Juzgado competente"
+ *                          'MUNICIPAL' | 'CIRCUITO' | 'ESPECIALIZADO' (arts. 35-37 Ley 906/2004)
+ *      - competenciaNota = condición de bifurcación por cuantía o agravante (si aplica)
  *
  *  ADVERTENCIAS DE VIGENCIA (validar contra SUIN-Juriscol en casos límite):
  *    · Título XI (recursos naturales/ambiente): reformado por Ley 2111 de 2021.
@@ -695,11 +699,95 @@
       ]},
   ];
 
+  // ══════════════════════════════════════════════════════════════════════════
+  //  COMPETENCIA POR FACTOR OBJETIVO (arts. 35, 36 y 37 de la Ley 906 de 2004)
+  //  Devuelve la competencia BASE del delito y, cuando el delito se bifurca por
+  //  cuantía o por circunstancias de agravación, una nota (competenciaNota).
+  //
+  //  ADVERTENCIAS:
+  //   - Es orientativo (factor objetivo). El reparto real también depende de los
+  //     acuerdos del Consejo Superior de la Judicatura y de las reglas locales.
+  //   - Los casos con cuantía o agravantes SIEMPRE requieren verificación humana.
+  //   - Las notas ambientales (art. 35 num. 33) deben validarse contra la
+  //     Ley 2111 de 2021.
+  //  Valores de competencia: 'MUNICIPAL' | 'CIRCUITO' | 'ESPECIALIZADO'.
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // Especializado FIJO (lista taxativa del art. 35, identificable por artículo).
+  const ESP_FIJO = {
+    '101':  'Genocidio (art. 35 num. 1).',
+    '165':  'Desaparición forzada (art. 35 num. 6).',
+    '166':  'Desaparición forzada — agravación (art. 35 num. 6).',
+    '169':  'Secuestro extorsivo (art. 35 num. 5).',
+    '173':  'Apoderamiento de aeronaves, naves o transporte colectivo (art. 35 num. 7).',
+    '178':  'Tortura (art. 35 num. 8).',
+    '179':  'Tortura — agravación (art. 35 num. 8).',
+    '180':  'Desplazamiento forzado (art. 35 num. 9).',
+    '181':  'Desplazamiento forzado — agravación (art. 35 num. 9).',
+    '341':  'Entrenamiento para actividades ilícitas (art. 35 num. 18).',
+    '343':  'Terrorismo (art. 35 num. 19).',
+    '344':  'Terrorismo — agravación (art. 35 num. 19).',
+    '345':  'Financiación del terrorismo y administración de recursos (art. 35 num. 20).',
+    '366':  'Armas/municiones de uso privativo o restringido de las FF. MM. o explosivos (art. 35 num. 23).',
+    '367A': 'Minas antipersonal: empleo, producción y almacenamiento (art. 35 num. 24).',
+    '367B': 'Minas antipersonal: ayuda e inducción (art. 35 num. 25).',
+    '385':  'Existencia, construcción y utilización ilegal de pistas de aterrizaje (art. 35 num. 31).',
+  };
+
+  // Condicionales: [competenciaBase, notaDeBifurcación].
+  const COND = {
+    '104':  ['CIRCUITO', 'ESPECIALIZADO si concurren los num. 8, 9 o 10 del art. 104 (art. 35 num. 2).'],
+    '168':  ['CIRCUITO', 'ESPECIALIZADO si es agravado por num. 6, 7, 11 o 16 del art. 170 (art. 35 num. 5).'],
+    '182':  ['CIRCUITO', 'ESPECIALIZADO si es agravado por num. 1 del art. 183 (art. 35 num. 10).'],
+    '184':  ['CIRCUITO', 'ESPECIALIZADO si es agravado por num. 1 del art. 185 (art. 35 num. 11).'],
+    '244':  ['CIRCUITO', 'ESPECIALIZADO si la cuantía supera 500 SMLMV (art. 35 num. 13).'],
+    '323':  ['CIRCUITO', 'ESPECIALIZADO si la cuantía es igual o superior a 100 SMLMV (art. 35 num. 14).'],
+    '326':  ['CIRCUITO', 'ESPECIALIZADO si la cuantía es igual o superior a 100 SMLMV (art. 35 num. 15).'],
+    '327':  ['CIRCUITO', 'ESPECIALIZADO si deriva de actividades del art. 35 y la cuantía ≥ 100 SMLMV (art. 35 num. 16).'],
+    '340':  ['CIRCUITO', 'ESPECIALIZADO si es agravado (inc. 2 del art. 340) (art. 35 num. 17).'],
+    '348':  ['CIRCUITO', 'ESPECIALIZADO si es con fines terroristas (inc. 2 del art. 348) (art. 35 num. 21).'],
+    '359':  ['CIRCUITO', 'ESPECIALIZADO si es con fines terroristas (art. 35 num. 22).'],
+    '372':  ['CIRCUITO', 'ESPECIALIZADO si es con fines terroristas (art. 35 num. 26).'],
+    '375':  ['CIRCUITO', 'ESPECIALIZADO si excede 8.000 plantas o 10.000 g de semillas (art. 35 num. 27).'],
+    '376':  ['CIRCUITO', 'ESPECIALIZADO si es agravado por num. 3 del art. 384 (art. 35 num. 28).'],
+    '377':  ['CIRCUITO', 'ESPECIALIZADO según las cantidades del art. 35 num. 29.'],
+    '382':  ['CIRCUITO', 'ESPECIALIZADO si supera 100 kg o 100 L (art. 35 num. 30).'],
+    '188A': ['CIRCUITO', 'ESPECIALIZADO si el traslado es desde o hacia el exterior del país (art. 35 num. 32).'],
+    // Ambientales (art. 35 num. 33) — validar contra Ley 2111 de 2021
+    '328':  ['CIRCUITO', 'ESPECIALIZADO en aprovechamiento ilícito de recursos naturales (art. 35 num. 33).'],
+    '330A': ['CIRCUITO', 'ESPECIALIZADO en la modalidad de tráfico de fauna (art. 35 num. 33).'],
+    '331':  ['CIRCUITO', 'ESPECIALIZADO en daños en recursos naturales o ecocidio (art. 35 num. 33).'],
+    '337':  ['CIRCUITO', 'ESPECIALIZADO: invasión de áreas de especial importancia ecológica (art. 35 num. 33).'],
+  };
+
+  // Lesiones personales (Título I): base municipal, con nota de especializado.
+  const LESIONES = new Set(['111', '112', '113', '114', '115', '116', '116A', '118', '119']);
+
+  function competenciaDe(art, tipoProceso) {
+    const A = String(art).toUpperCase();
+    if (ESP_FIJO[A]) return ['ESPECIALIZADO', ESP_FIJO[A]];
+    if (tipoProceso === 'CONTRA PERSONAS Y BIENES PROTEGIDOS POR EL DIH')
+      return ['ESPECIALIZADO', 'Delitos contra personas y bienes protegidos por el DIH (art. 35 num. 4).'];
+    if (COND[A]) return COND[A];
+    if (LESIONES.has(A))
+      return ['MUNICIPAL', 'ESPECIALIZADO si son agravadas por num. 8, 9 o 10 del art. 104 (art. 35 num. 3).'];
+    if (A === '120' || A === '121' || A === '117') // culposas / regla de unidad punitiva
+      return ['MUNICIPAL', 'Lesiones personales (art. 37 num. 1).'];
+    if (tipoProceso === 'CONTRA EL PATRIMONIO ECONÓMICO')
+      return ['MUNICIPAL', 'CIRCUITO si la cuantía supera 150 SMLMV (art. 37 num. 2).'];
+    if (tipoProceso === 'PROTECCIÓN DE LA INFORMACIÓN Y DE LOS DATOS')
+      return ['MUNICIPAL', 'Delitos del Título VII Bis (art. 37 num. 6).'];
+    if (A === '229' || A === '233')
+      return ['MUNICIPAL', 'Violencia intrafamiliar / inasistencia alimentaria (art. 37 num. 4).'];
+    return ['CIRCUITO', 'Competencia residual: no asignada a municipal ni a especializado (art. 36).'];
+  }
+
   // Aplanado a la lista final que consume RepartoSuite3
   const DELITOS_DB = [];
   for (const t of TITULOS) {
     for (const c of t.capitulos) {
       for (const a of c.articulos) {
+        const [competencia, competenciaNota] = competenciaDe(a[0], t.tipoProceso);
         DELITOS_DB.push({
           articulo: a[0],
           delito: a[1],
@@ -707,6 +795,8 @@
           claseProceso: c.clase,
           titulo: t.titulo,
           capitulo: c.capitulo,
+          competencia: competencia,
+          competenciaNota: competenciaNota,
         });
       }
     }
